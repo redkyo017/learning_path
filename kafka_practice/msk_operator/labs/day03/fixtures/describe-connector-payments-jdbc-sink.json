@@ -1,0 +1,59 @@
+{
+  "connectorName": "payments-jdbc-sink",
+  "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000:connector/payments-jdbc-sink/aaaaaaaa-0000-0000-0000-000000000000",
+  "connectorState": "RUNNING",
+  "currentVersion": "K1",
+  "kafkaConnectVersion": "3.7.x",
+  "capacity": {
+    "provisionedCapacity": {
+      "mcuCount": 1,
+      "workerCount": 2
+    }
+  },
+  "connectorConfiguration": {
+    "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
+    "tasks.max": "2",
+    "topics": "payments",
+    "errors.tolerance": "all",
+    "errors.deadletterqueue.topic.name": "payments-dlq",
+    "errors.deadletterqueue.context.headers.enable": "true",
+    "db.password": "FIXTURE-SECRET-DO-NOT-PRINT",
+    "connection.url": "jdbc:postgresql://fixture.invalid/db?user=u&password=${secretsmanager:fixture:pw}"
+  },
+  "kafkaCluster": {
+    "apacheKafkaCluster": {
+      "bootstrapServers": "b-1.fixture.invalid:9094",
+      "vpc": {
+        "subnets": [
+          "subnet-00000000"
+        ],
+        "securityGroups": [
+          "sg-00000000"
+        ]
+      }
+    }
+  },
+  "kafkaClusterClientAuthentication": {
+    "authenticationType": "IAM"
+  },
+  "kafkaClusterEncryptionInTransit": {
+    "encryptionType": "TLS"
+  },
+  "logDelivery": {
+    "workerLogDelivery": {
+      "cloudWatchLogs": {
+        "enabled": true,
+        "logGroup": "fixture-group"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "customPlugin": {
+        "customPluginArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000:custom-plugin/jdbc-sink-plugin/11111111-1111-1111-1111-111111111111",
+        "revision": 1
+      }
+    }
+  ],
+  "serviceExecutionRoleArn": "arn:aws:iam::000000000000:role/shared-connect-role"
+}

@@ -1,0 +1,5 @@
+{
+  "UserId": "AIDAFIXTUREFIXTURE",
+  "Account": "000000000000",
+  "Arn": "arn:aws:sts::000000000000:assumed-role/fixture-readonly/fixture"
+}

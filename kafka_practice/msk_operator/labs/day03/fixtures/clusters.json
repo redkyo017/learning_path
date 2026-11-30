@@ -1,0 +1,4 @@
+{"ClusterInfoList":[
+ {"ClusterName":"legacy-zk","ClusterType":"PROVISIONED","State":"ACTIVE","Provisioned":{"BrokerNodeGroupInfo":{"InstanceType":"kafka.m5.large"},"CurrentBrokerSoftwareInfo":{"KafkaVersion":"3.6.0"}}},
+ {"ClusterName":"=shared-dev","ClusterType":"SERVERLESS","State":"ACTIVE"}
+]}

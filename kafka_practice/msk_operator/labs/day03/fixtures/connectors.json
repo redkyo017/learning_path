@@ -1,0 +1,39 @@
+{
+  "connectors": [
+    {
+      "connectorName": "orders-s3-sink",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/orders-s3-sink/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "payments-jdbc-sink",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/payments-jdbc-sink/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "cdc-pg-source",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/cdc-pg-source/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "audit-sink-failed",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/audit-sink-failed/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "clickstream-source",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/clickstream-source/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "metrics-source-clean",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/metrics-source-clean/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    },
+    {
+      "connectorName": "legacy-ghost",
+      "connectorArn": "arn:aws:kafkaconnect:ap-southeast-1:000000000000onnector/legacy-ghost/aaaaaaaa-0000-0000-0000-000000000000",
+      "connectorState": "RUNNING"
+    }
+  ]
+}

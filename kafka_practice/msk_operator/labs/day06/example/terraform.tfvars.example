@@ -1,0 +1,16 @@
+region = "eu-west-1"
+
+cluster = {
+  arn                = "arn:aws:kafka:eu-west-1:000000000000:cluster/CLUSTER_NAME/00000000-0000-0000-0000-000000000000-1"
+  bootstrap_servers  = "b-1.CLUSTER_NAME.example:9098,b-2.CLUSTER_NAME.example:9098"
+  security_group_ids = ["sg-00000000"]
+  subnet_ids         = ["subnet-00000000", "subnet-11111111"]
+}
+
+plugin = {
+  arn      = "arn:aws:kafkaconnect:eu-west-1:000000000000:custom-plugin/PLUGIN_NAME/00000000-0000-0000-0000-000000000000-1"
+  revision = 1
+}
+
+owner = "your-name-or-team-alias"
+team  = "your-team"

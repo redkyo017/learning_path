@@ -1,0 +1,68 @@
+name: msk-operator
+x-broker: &broker
+  image: ${KAFKA_IMAGE:-apache/kafka:3.9.2}
+  restart: "no"
+x-broker-env: &broker-env
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka1:9093,2@kafka2:9093,3@kafka3:9093
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+  KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_HEAP_OPTS: "-Xms384m -Xmx384m"
+  CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+x-connect: &connect
+  image: ${CONNECT_IMAGE:-apache/kafka:3.9.2}
+  profiles: ["connect"]
+  restart: "no"
+  depends_on: [kafka1, kafka2, kafka3]
+  environment:
+    KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+  volumes:
+    - ./connect:/lab/connect:ro
+    - ./data:/lab/data
+  entrypoint: ["sh", "-c", "cp /lab/connect/worker.properties /tmp/worker.properties && echo rest.advertised.host.name=$$(cat /etc/hostname) >> /tmp/worker.properties && exec /opt/kafka/bin/connect-distributed.sh /tmp/worker.properties"]
+services:
+  kafka1:
+    <<: *broker
+    hostname: kafka1
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka1:9092
+    volumes: ["d1:/var/lib/kafka/data"]
+  kafka2:
+    <<: *broker
+    hostname: kafka2
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka2:9092
+    volumes: ["d2:/var/lib/kafka/data"]
+  kafka3:
+    <<: *broker
+    hostname: kafka3
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka3:9092
+    volumes: ["d3:/var/lib/kafka/data"]
+  connect1:
+    <<: *connect
+    hostname: connect1
+    ports: ["127.0.0.1:18083:8083"]
+  connect2:
+    <<: *connect
+    hostname: connect2
+    ports: ["127.0.0.1:18084:8083"]
+volumes:
+  d1:
+  d2:
+  d3:

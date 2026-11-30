@@ -1,5 +1,14 @@
 # Day 6 — AWS MSK: Provisioning a Secured, Cost-Conscious Cluster
 
+> **Read first (added 2026-11-30, from the docs, not from a run).** Three things in this day's lab files are out of date or wrong:
+> Kafka 3.7.x left MSK support on 2026-09-01
+> ([versions](https://docs.aws.amazon.com/msk/latest/developerguide/supported-kafka-versions.html); 3.9.x is marked Recommended);
+> public access cannot be switched on while creating a cluster
+> ([public access](https://docs.aws.amazon.com/msk/latest/developerguide/public-access.html)); and `aws/iam-policy.json` names only the
+> cluster ARN, while topics and groups have their own ARNs
+> ([IAM resources](https://docs.aws.amazon.com/msk/latest/developerguide/kafka-actions.html)).
+> For current MSK work use [`msk_operator`](../msk_operator/README.md). The text below is unchanged.
+
 ## Learning objectives
 
 By the end of today you should be able to:

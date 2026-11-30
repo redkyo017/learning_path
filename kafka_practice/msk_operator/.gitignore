@@ -1,0 +1,12 @@
+ops-notebook/
+labs/local/data/*
+!labs/local/data/.gitkeep
+.terraform/
+.terraform.lock.hcl
+*.tfstate*
+*.tfplan
+tfplan
+plan.json
+*.tfvars
+mine-plan.json
+__pycache__/
