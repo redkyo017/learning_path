@@ -17,6 +17,9 @@ The learner handles all official VCS: nothing is ever pushed, and the scratch br
 file for memory (not a multi-day path), use `skill_book_condense.md` instead; its prompts are in
 `prompt_book_condense.md`.
 
+**Sub-skill — roadmap + official MCP.** When the path follows a roadmap.sh roadmap and/or takes its facts from an official
+knowledge MCP server, use `skill_roadmap_mcp.md` (prompts: `prompt_roadmap_mcp.md`). For every path, read `LESSONS.md` first.
+
 ---
 
 ## Step 0 — Clarify before speccing

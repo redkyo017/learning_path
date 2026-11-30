@@ -36,6 +36,7 @@ so the history stays visible. Unknown or unsure facts are marked `(?)`; replace 
 - Distributed WSO2 deployment on AWS ECS Fargate: Control Plane, API Gateway, Traffic Manager, Identity Server deployed separately.
 - Team infrastructure-as-code: Terraform (AWS console also used).
 - Operate AWS ECS/EC2, RDS and MongoDB servers: access, monitor, debug.
+- AWS platform operations scope (ALB, ECS, CloudFront, WAF, cross-account) with Bitbucket + CodePipeline: learning path built in `aws_devops_sre/operator/` (lab region ap-southeast-1), not started yet (as of 2026-11).
 - Upcoming company work: integrating backend services with WSO2, building MCP services and AI agents with AWS AgentCore / AgentCore Gateway.
 
 ## Practice environment
