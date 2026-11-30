@@ -1,0 +1,25 @@
+# A list of the variables this layer takes, with placeholder values only. Do not copy it to terraform.tfvars:
+# ./tf.sh passes the identity variables and the day's settings (see README.md).
+name_prefix  = "opslab"
+region       = "ap-southeast-1"
+profile_a    = "opslab-a"
+account_a_id = "111111111111"
+
+# Everything in this layer needs account B.
+enable_account_b = false
+profile_b        = "opslab-b"
+account_b_id     = "222222222222"
+
+# At most ONE of these (the Lattice pair may combine). Each bills while it exists.
+enable_peering          = false
+enable_tgw              = false
+enable_privatelink      = false
+enable_lattice_resource = false
+enable_lattice_service  = false # not implemented here: Day 8 stretch by hand
+
+# cidr (default) or reference. reference is documented over peering; over TGW it
+# is an experiment.
+sg_mode = "cidr"
+
+# Lattice resource only: a tag already pushed to A's ECR repo.
+# image_tag = "v1"

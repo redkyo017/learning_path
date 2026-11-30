@@ -1,0 +1,73 @@
+#!/bin/bash
+# Stub terraform for hermetic tests. Logs "LAYER SUBCOMMAND ARGS" to $STUB_LOG.tf and the
+# TF_*/AWS_* environment it was started with to $STUB_LOG.tfenv.
+#   version | output -json   : as before (STUB_TF_JSON, STUB_TF_RC)
+#   init                     : ok
+#   plan                     : with -detailed-exitcode exits 0 when the layer's last apply used the same
+#                              -var/-var-file content, else 2
+#   apply / destroy          : write $DIR/terraform.tfstate (resources present / empty) and $DIR/.stub_sig
+#   STUB_TF_FAIL="layer:cmd ..." makes that call exit 1 (before changing anything)
+log=${STUB_LOG:-/dev/null}
+case "$*" in
+  version*) echo "Terraform v${STUB_TF:-1.16.1}"; exit 0 ;;
+esac
+dir=${1#-chdir=}; shift
+layer=$(basename "$dir"); cmd=${1:-}; shift
+extra=
+for a in "$@"; do case "$a" in -*) ;; *.tfplan) [ -f "$a" ] && extra=" PLAN[ $(sed -n 2p "$a") ]" ;; esac; done
+failed=0
+for f in ${STUB_TF_FAIL:-}; do [ "$f" = "$layer:$cmd" ] && failed=1; done
+if [ $failed = 1 ]; then echo "$layer $cmd-FAILED $*$extra" >> "$log.tf"; else echo "$layer $cmd $*$extra" >> "$log.tf"; fi
+echo "$layer $cmd WS=[${TF_WORKSPACE-}] VARS=[$(env | /usr/bin/grep -E '^(TF_VAR_|TF_CLI_ARGS)' | tr '\n' ' ')] AWS=[$(env | /usr/bin/grep -E '^AWS_' | sort | tr '\n' ' ')]" >> "$log.tfenv"
+[ -d "$dir" ] || { echo "no such dir: $dir" >&2; exit 1; }
+for f in ${STUB_TF_FAIL:-}; do
+  [ "$f" = "$layer:$cmd" ] && { echo "stub terraform: injected failure for $f" >&2; exit 1; }
+done
+sig=; vlist=; detailed=0; argv="$*"; outfile=; planarg=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -detailed-exitcode) detailed=1 ;;
+    -out=*) outfile=${1#-out=} ;;
+    -var) vlist="$vlist
+$2"; shift ;;
+    -var=*) vlist="$vlist
+${1#-var=}" ;;
+    -var-file=*) sig="$sig|$(cat "${1#-var-file=}")" ;;
+    -*) ;;
+    *.tfplan) planarg=$1; sig=$(sed -n 1p "$1") ;;
+  esac
+  shift
+done
+# later -var of the same name wins (like terraform): reduce to the effective set
+[ -n "$planarg" ] || sig=$(printf '%s|%s' "$sig" "$(printf '%s\n' "$vlist" | awk -F= 'NF { k = $1; m[k] = $0 } END { for (k in m) print m[k] }' | sort | tr '\n' ' ')" | tr '\n' ' ')
+case "$cmd" in
+  output)
+    if [ -n "${STUB_TF_OUT:-}" ]; then   # per-layer outputs: $STUB_TF_OUT/LAYER.json, replaced after apply by LAYER.after.json
+      if [ -f "$STUB_TF_OUT/$layer.json" ]; then cat "$STUB_TF_OUT/$layer.json"; else echo '{}'; fi
+      exit 0
+    fi
+    j=${STUB_TF_JSON-}; [ -n "$j" ] || j='{}'
+    printf '%s\n' "$j"; exit "${STUB_TF_RC:-0}" ;;
+  init) echo "stub init"; exit 0 ;;
+  plan)
+    echo "stub plan $layer"
+    [ -z "$outfile" ] || printf '%s\n%s\n' "$sig" "$argv" > "$outfile"
+    if [ $detailed = 1 ]; then
+      [ -f "$dir/.stub_sig" ] && [ "$(cat "$dir/.stub_sig")" = "$sig" ] && exit 0
+      exit 2
+    fi
+    exit 0 ;;
+  apply)
+    echo "stub apply $layer"
+    printf '%s' "$sig" > "$dir/.stub_sig"
+    echo '{"version":4,"resources":[{"type":"stub"}]}' > "$dir/terraform.tfstate"
+    if [ -n "${STUB_TF_OUT:-}" ] && [ -f "$STUB_TF_OUT/$layer.after.json" ]; then cp "$STUB_TF_OUT/$layer.after.json" "$STUB_TF_OUT/$layer.json"; fi
+    exit 0 ;;
+  destroy)
+    echo "stub destroy $layer"
+    : > "$dir/.stub_sig"
+    echo '{"version":4,"resources":[]}' > "$dir/terraform.tfstate"
+    if [ -n "${STUB_TF_OUT:-}" ]; then echo '{}' > "$STUB_TF_OUT/$layer.json"; fi
+    exit 0 ;;
+esac
+exit 0

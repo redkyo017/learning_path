@@ -1,0 +1,9 @@
+- name: A first draft that is not idempotent (exercise 1 fixes it)
+  hosts: targets
+  gather_facts: false
+  tasks:
+    - name: Make the directory
+      ansible.builtin.shell: mkdir -p /opt/opslab-naive
+
+    - name: Append a line
+      ansible.builtin.shell: echo "OPSLAB_ENV=lab" >> /opt/opslab-naive/opslab.env

@@ -1,0 +1,116 @@
+#!/bin/bash
+# Stub `aws` for hermetic tests. Logs every call to $STUB_LOG.
+# Env: STUB_EXEC_FAIL=1 (cannot execute), STUB_STS_FAIL=1, STUB_ACCOUNT (profile A account),
+#      STUB_ACCOUNT_B, STUB_PROFILE_B (default lab-b), STUB_ARN, STUB_BUDGET=none
+echo "aws $*" >> "${STUB_LOG:-/dev/null}"
+echo "ENDPOINT=${AWS_ENDPOINT_URL:-} ENDPOINT_STS=${AWS_ENDPOINT_URL_STS:-} IGNORE=${AWS_IGNORE_CONFIGURED_ENDPOINT_URLS:-} PAGER=[${AWS_PAGER-unset}]" >> "${STUB_LOG:-/dev/null}.env"
+if [ "${STUB_EXEC_FAIL:-}" = 1 ]; then
+  echo "bash: aws: Bad CPU type in executable" >&2
+  exit 126
+fi
+if [ "${1:-}" = "--version" ]; then
+  echo "--version" >> "${STUB_LOG:-/dev/null}.sv"
+  echo "aws-cli/2.99.0 Python/3.13 Darwin/27 exe/arm64"
+  exit 0
+fi
+canned() {
+    # Canned responses: files in $STUB_RESP named WHICH.REGION.SVC.VERB, then WHICH.any.SVC.VERB, any.REGION..., any.any...
+    # A file starting with ERR: fails with that text; an EMPTY file prints nothing and succeeds.
+    # A `--next-marker M` call looks for a file with the suffix .m_M first.
+    f=
+    if [ -n "${STUB_RESP:-}" ]; then
+      for _c in "$which.$region" "$which.any" "any.$region" "any.any"; do
+        for _sfx in ${marker:+".m_$marker"} ${scope:+".$scope"} ""; do
+          [ -e "$STUB_RESP/$_c.$svc.$verb$_sfx" ] && { f="$STUB_RESP/$_c.$svc.$verb$_sfx"; break 2; }
+        done
+      done
+    fi
+    if [ -n "$f" ]; then
+      body=$(cat "$f")
+      case "$body" in ERR:*) echo "${body#ERR:}" >&2; exit 254 ;; esac
+      printf '%s' "$body"; [ -z "$body" ] || echo
+      exit 0
+    fi
+    case "$svc $verb" in
+      "cloudwatch describe-alarms") echo '{"MetricAlarms":[],"CompositeAlarms":[]}' ;;
+      "ec2 describe-nat-gateways") echo '{"NatGateways":[]}' ;;
+      "ec2 describe-addresses") echo '{"Addresses":[]}' ;;
+      "ecs list-clusters") echo '{"clusterArns":[]}' ;;
+      "ecs list-task-definition-families") echo '{"families":[]}' ;;
+      "ecs list-tasks") echo '{"taskArns":[]}' ;;
+      "ecs describe-tasks") echo '{"tasks":[{"attachments":[{"type":"ElasticNetworkInterface","details":[{"name":"networkInterfaceId","value":"eni-0stub"}]}]}],"failures":[]}' ;;
+      "ecs describe-services") echo '{"services":[{"status":"ACTIVE"}],"failures":[]}' ;;
+      "ecs list-service-deployments") echo '{"serviceDeployments":[]}' ;;
+      "elbv2 describe-load-balancers") echo '{"LoadBalancers":[]}' ;;
+      "elbv2 describe-rules") echo '{"Rules":[{"Actions":[{"Type":"forward","ForwardConfig":{"TargetGroups":[{"TargetGroupArn":"arn:tg-blue","Weight":100},{"TargetGroupArn":"arn:tg-green","Weight":0}]}}]}]}' ;;
+      "ec2 describe-transit-gateways") echo '{"TransitGateways":[]}' ;;
+      "ec2 describe-transit-gateway-vpc-attachments") echo '{"TransitGatewayVpcAttachments":[]}' ;;
+      "ec2 describe-vpc-endpoints") echo '{"VpcEndpoints":[]}' ;;
+      "ec2 describe-vpc-endpoint-service-configurations") echo '{"ServiceConfigurations":[]}' ;;
+      "ec2 describe-vpc-peering-connections") echo '{"VpcPeeringConnections":[]}' ;;
+      "ec2 describe-network-interfaces") echo '{"NetworkInterfaces":[]}' ;;
+      "ec2 describe-instances") echo '{"Reservations":[]}' ;;
+      "ec2 describe-vpcs") echo '{"Vpcs":[]}' ;;
+      "vpc-lattice list-"*) echo '{"items":[]}' ;;
+      "wafv2 list-web-acls") echo '{"WebACLs":[]}' ;;
+      "logs describe-log-groups") echo '{"logGroups":[]}' ;;
+      "s3api list-buckets") echo '{"Buckets":[]}' ;;
+      "ecr describe-repositories") echo '{"repositories":[]}' ;;
+      "acm list-certificates") echo '{"CertificateSummaryList":[]}' ;;
+      "cloudfront list-distributions") echo '{"DistributionList":{"IsTruncated":false,"Quantity":0}}' ;;
+      "cloudfront list-vpc-origins") echo '{"VpcOriginList":{"IsTruncated":false,"Quantity":0}}' ;;
+      "route53 list-hosted-zones") echo '{"HostedZones":[]}' ;;
+      "route53 list-hosted-zones-by-name") echo '{"HostedZones":[{"Id":"/hostedzone/Z0STUB","Name":"lab.example.net.","Config":{"PrivateZone":false}}]}' ;;
+    esac
+}
+prof=""; query=""; region=""; rolename=""; marker=""; scope=""; pos=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --profile) prof=$2; shift 2 ;;
+    --query) query=$2; shift 2 ;;
+    --region) region=$2; shift 2 ;;
+    --role-name) rolename=$2; shift 2 ;;
+    --next-marker) marker=$2; shift 2 ;;
+    --scope) scope=$2; shift 2 ;;
+    --output|--endpoint-url) shift 2 ;;
+    --*) shift ;;
+    *) pos+=("$1"); shift ;;
+  esac
+done
+svc=${pos[0]:-}; verb=${pos[1]:-}
+echo "$svc $verb" >> "${STUB_LOG:-/dev/null}.sv"   # parsed service+verb, for anchored assertions
+acct=${STUB_ACCOUNT:-444444444444}; which=A
+[ "$prof" = "${STUB_PROFILE_B:-lab-b}" ] && { acct=${STUB_ACCOUNT_B:-555555555555}; which=B; }
+echo "$which|$region|$svc $verb" >> "${STUB_LOG:-/dev/null}.ctx"   # who called which service verb in which region
+# STUB_DENY: space-separated globs (use ? for the space between service and verb) matched against "A|us-east-1|ec2 describe-addresses" -> AccessDenied
+for _g in ${STUB_DENY:-}; do
+  case "$which|$region|$svc $verb" in $_g) echo "An error occurred (AccessDenied) when calling the $verb operation: not allowed" >&2; exit 254 ;; esac
+done
+case "$svc $verb" in
+  "sts get-caller-identity")
+    [ "${STUB_STS_WARN:-}" = 1 ] && echo "warning: something deprecated" >&2
+    if [ "${STUB_STS_FAIL:-}" = 1 ]; then echo "Unable to locate credentials" >&2; exit 255; fi
+    arn=${STUB_ARN:-arn:aws:iam::$acct:user/learner}
+    case "$query" in
+      *Arn*) printf '%s\t%s\n' "$acct" "$arn" ;;
+      *) echo "$acct" ;;
+    esac ;;
+  "iam get-role")
+    echo "${STUB_ROLE_ARN:-arn:aws:iam::$acct:role/aws-reserved/sso.amazonaws.com/$rolename}" ;;
+  "ecr get-login-password") echo "stub-registry-password-do-not-print" ;;
+  "ecr describe-images")
+    # STUB_ECR_TAGS: tags that exist in the repository
+    _found=0; _tagq=0
+    for _p in "${pos[@]}"; do
+      case "$_p" in imageTag=*) _tagq=1; case " ${STUB_ECR_TAGS:-} " in *" ${_p#imageTag=} "*) _found=1 ;; esac ;; esac
+    done
+    if [ $_tagq = 0 ]; then canned
+    elif [ $_found = 1 ]; then echo '{"imageDetails":[{"imageDigest":"sha256:x"}]}'
+    else echo "An error occurred (ImageNotFoundException) when calling the DescribeImages operation: not found" >&2; exit 254; fi ;;
+  "budgets describe-budgets")
+    [ "$which" != B ] || STUB_BUDGET=${STUB_BUDGET_B-${STUB_BUDGET:-}}   # account B may differ
+    if [ "${STUB_BUDGET:-}" = denied ]; then echo "AccessDeniedException: not allowed" >&2; exit 254; fi
+    [ "${STUB_BUDGET:-}" = none ] || echo "opslab-budget" ;;
+  *) canned ;;
+esac
+exit 0

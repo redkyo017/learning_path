@@ -1,0 +1,37 @@
+# A list of the variables this layer takes, with placeholder values only. Do not copy it to terraform.tfvars:
+# ./tf.sh passes the identity variables and the day's settings (see README.md).
+name_prefix  = "opslab"
+region       = "ap-southeast-1"
+profile_a    = "opslab-a"
+account_a_id = "111111111111"
+
+# Days 7-9 only:
+enable_account_b = false
+profile_b        = "opslab-b"
+account_b_id     = "222222222222"
+
+# Must already be pushed to the ECR repo (tags are immutable) before apply.
+image_tag = "v1"
+
+# Your own /32 (the example is a documentation address). Never 0.0.0.0/0.
+allow_cidrs = ["203.0.113.7/32"]
+
+# desired_count        = 2          # creation only; autoscaling owns it afterwards
+# deployment_strategy  = "ROLLING"  # or "BLUE_GREEN" (test listener on 9001)
+# bake_minutes         = 2
+# scaling_mode         = "none"     # none | cpu | cpu_highres | requests | step
+# min_capacity         = 2
+# max_capacity         = 6
+# dereg_delay          = 30
+# grace                = 30
+# stop_timeout         = 30         # 2-120; keep > drain_seconds + longest request
+# drain_seconds        = 20
+# app_keepalive        = 75         # keep > 60 (ALB idle timeout)
+# app_port_override    = 8080       # Day 2 fault drill only
+# enable_probe         = false      # opens allow_cidrs to task port 8080
+# alb_internal         = false      # changing it REPLACES the ALB
+# ingress_mode         = "public"   # public | cloudfront_prefix_list | vpc_origin
+# cert_arn             = ""         # regional ACM ARN; empty = HTTP on 80
+# app_ready            = true       # false: /readyz returns 503
+# health_path          = "/readyz"
+# partner_cross_zone   = true

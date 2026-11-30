@@ -190,6 +190,14 @@ from a production incident starting to it being resolved. It's the metric
 that rewards fast, well-rehearsed rollback over heroics, which is exactly
 what Day 3's alarm-triggered rollback is designed to produce.
 
+## Native ECS blue/green
+
+ECS's own deployment strategy (`BLUE_GREEN`, plus linear and canary variants) that shifts traffic between two target groups on an ALB listener without CodeDeploy. This path's Day 3 uses CodeDeploy; the operator track's Day 3 uses the native strategy. See the [migration guide](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/migrate-codedeploy-to-ecs-bluegreen.html) and [ALB setup](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb-resources-for-blue-green.html), and [`operator/content/day03.md`](../operator/content/day03.md).
+
+## Network ACL (versus security group)
+
+A stateless, subnet-level allow/deny list. A security group is stateful and attached to a network interface. Both drop silently, so a blocked connection from either one looks like a timeout; a connection *refusal* means the packet reached the host. Used in [`operator/content/day07.md`](../operator/content/day07.md).
+
 ## OIDC federation
 
 A way for GitHub Actions (or any external identity provider) to assume an
@@ -197,6 +205,10 @@ AWS IAM role by presenting a short-lived, cryptographically signed token
 instead of a long-lived AWS access key. It matters because a leaked OIDC
 token expires in minutes; a leaked access key is valid until someone
 notices and rotates it.
+
+## Overlapping CIDR
+
+Two networks that use the same or intersecting address ranges. A VPC delivers traffic for addresses inside its own range locally, so it can never send that traffic to a peer that uses the same range. Overlap breaks a plain route between them; the operator track compares PrivateLink, VPC Lattice resources and Transit Gateway 1:1 NAT (see below) as ways to connect anyway.
 
 ## Paginator
 
@@ -305,6 +317,14 @@ over time — the mechanism underneath both canary deployments (shift
 gradually) and blue/green (shift all at once). Every rollback in this path
 is really traffic shifting run in reverse.
 
+## Transit Gateway 1:1 NAT
+
+A Transit Gateway feature that rewrites addresses by rule on an attachment: each rule maps a source CIDR (`MatchSourceCidr`) to a NAT CIDR of the same prefix length. Traffic arriving from the attachment gets its source rewritten, and traffic delivered to it gets its destination rewritten back. With overlapping networks, translate each side to its own NAT range, and keep those ranges from overlapping anything else on the gateway. A paid add-on. See [How 1:1 NAT works](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html).
+
+## VPC origin (CloudFront)
+
+A CloudFront origin type that reaches an ALB, NLB or EC2 instance in a private subnet, so the origin needs no public address. Can be shared across accounts through RAM. See [VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html), and [`operator/content/day06.md`](../operator/content/day06.md).
+
 ## Waiter
 
 A built-in CLI command that polls an API on a fixed interval until a
@@ -314,3 +334,7 @@ blocking forever. It matters because a mutating command's own response is
 not evidence that anything converged; the waiter is what turns "I asked" into
 "it happened." Check `aws ecs wait services-stable help` for the interval and
 attempt count instead of assuming them.
+
+## Web ACL
+
+The AWS WAF object that holds rules and is attached to a CloudFront distribution or a Regional resource such as an ALB. Rules can run in Count mode (log only) before being switched to Block. Pricing changes on 2027-02-01; see [`operator/content/day05.md`](../operator/content/day05.md).

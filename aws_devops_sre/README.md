@@ -5,6 +5,34 @@ artifact: every stage either preserves that custody or breaks it, and the
 whole path is about learning to tell which. Scheduled work is ~3–4h/day,
 ~17h total across Days 1–5, plus a ~30 min Day 0 pre-flight.
 
+## Two tracks
+
+`aws_devops_sre/` holds two tracks. Pick by the question you have.
+
+| Track | Question it answers | Start |
+|---|---|---|
+| Delivery (this README: Days 0-5, A1-A2) | How does an artifact get from a commit to production, and how do I reverse it? | [Day 0](labs/day00/README.md) below |
+| Operator ([`operator/`](operator/README.md): Days 0-11) | How do ALB, ECS, scaling, ACM, CloudFront, WAF and cross-account networking behave as one system, and how do I find a fault from evidence? Region ap-southeast-1, $15 cap | [`operator/README.md`](operator/README.md) |
+
+The tracks are independent. The operator track's Day 3 deploys with native ECS blue/green where this path's Day 3 uses
+CodeDeploy, and its cost figures are in the operator section of [`COST.md`](COST.md).
+
+### Operator day index
+
+| Day | Title |
+|---|---|
+| 0 | [Pre-flight](operator/content/day00.md) |
+| 1 | [Accounts, identity, the map](operator/content/day01.md) |
+| 2 | [ALB + ECS under load](operator/content/day02.md) |
+| 3 | [Scaling and safe deploy](operator/content/day03.md) |
+| 4 | [DNS, ACM, CloudFront](operator/content/day04.md) |
+| 5 | [WAF](operator/content/day05.md) |
+| 6 | [Origin lockdown](operator/content/day06.md) |
+| 7 | [Cross-account I: routed](operator/content/day07.md) |
+| 8 | [Cross-account II: service level](operator/content/day08.md) |
+| 9 | Capstone (linked from the [operator day table](operator/README.md#day-table)) |
+| 10, 11 | Optional, in the same [day table](operator/README.md#day-table) |
+
 ## Prerequisites
 
 - A personal AWS account (billing enabled, region us-east-1 recommended)

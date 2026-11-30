@@ -1,0 +1,9 @@
+#!/bin/bash
+# Stub curl: `/call/NAME` URLs answer STUB_CURL_BODY (STUB_CURL_FAIL=1 -> exit 22); anything else prints STUB_IP.
+echo "curl $*" >> "${STUB_LOG:-/dev/null}.curl"
+case "$*" in
+  */call/*)
+    [ "${STUB_CURL_FAIL:-}" = 1 ] && { echo "curl: (22) The requested URL returned error: 504" >&2; exit 22; }
+    if [ -n "${STUB_CURL_BODY:-}" ]; then echo "$STUB_CURL_BODY"; else echo '{"name":"stub","status":200}'; fi ;;
+  *) echo "${STUB_IP:-203.0.113.7}" ;;
+esac

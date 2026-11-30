@@ -97,6 +97,29 @@ alarm itself, which has no cost.
   region works, but pick one and use it consistently — mixing regions
   across labs breaks `terraform_remote_state` lookups between them.
 
+  To use ap-southeast-1 (the operator track's Region), set
+  `aws_region = "ap-southeast-1"` in the `terraform.tfvars` of each lab
+  that has one, and run `aws configure set region ap-southeast-1`. Then
+  change these by hand, because they are not covered by the variable:
+
+  - `labs/day03/taskdef.json.example`, line 29: `awslogs-region`.
+  - `labs/day02/github-actions-workflow.yml.example`, line 56:
+    `aws-region`.
+  - The CodeConnections ARN you paste on Days 2 and 5 carries a Region:
+    create the connection in the same Region.
+  - `labs/day04/eks` has the variable but no tfvars example, and is
+    never applied in this path.
+  - **Teardown checks:** `labs/verify-teardown.sh` defaults to
+    `us-east-1`. Every teardown that runs it must pass the Region, for
+    example `bash ../verify-teardown.sh --region ap-southeast-1`.
+    Without it the script audits an empty Region and can report clean
+    while an ALB is still running.
+
+  To find any other hard-coded value, run
+  `/usr/bin/grep -rn us-east-1 labs/` from `aws_devops_sre/`. The prices
+  in [`COST.md`](../../COST.md) above the operator section are
+  `us-east-1` prices; ap-southeast-1 prices are in the operator section.
+
 - [ ] **4. Create the CodeConnections → GitHub connection.**
 
   **Console path:** Developer Tools → Settings → Connections → Create
@@ -156,13 +179,15 @@ alarm itself, which has no cost.
   (this step) is what Day 1 needs; the CodeConnections connection from step
   4 is what Day 2 needs. Doing both now means neither day surprises you.
 
-- [ ] **6. Note: CodeCommit is not an option here.**
+- [ ] **6. Note: this path uses GitHub, not CodeCommit.**
 
-  AWS closed CodeCommit to new customers in **July 2024** — if you're
-  starting fresh today, you cannot create a CodeCommit repository. If you
-  find a tutorial elsewhere that opens with `git push codecommit`, stop
-  reading it; it predates that change and won't work for a new account.
-  This is exactly why this path uses GitHub via CodeConnections instead.
+  AWS closed CodeCommit to new customers on 2024-07-25 and opened it to new
+  customers again on 2025-11-25
+  ([history](https://docs.aws.amazon.com/codecommit/latest/userguide/history.html)),
+  so you could create a repository there. This path does not: the labs,
+  the sample repo and the OIDC lesson are written for GitHub via
+  CodeConnections. If you follow a `git push codecommit` tutorial elsewhere,
+  you are off this path's labs.
 
 - [ ] **7. Create your own copy of the sample app repo.**
 

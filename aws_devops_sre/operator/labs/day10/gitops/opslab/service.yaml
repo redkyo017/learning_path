@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: opslab-app
+  namespace: opslab
+spec:
+  selector:
+    app.kubernetes.io/name: opslab-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Stub docker. Logs every call to $STUB_LOG.docker. STUB_DOCKER=down -> daemon unreachable.
+# STUB_DOCKER_FAIL=build|push|login fails that subcommand. `login` reads stdin and never logs it.
+echo "docker $*" >> "${STUB_LOG:-/dev/null}.docker"
+sub=${1:-}
+if [ "${STUB_DOCKER:-up}" != up ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
+[ "${STUB_DOCKER_FAIL:-}" = "$sub" ] && { echo "stub docker: $sub failed" >&2; exit 1; }
+case "$sub" in
+  login) cat >/dev/null; echo "Login Succeeded" ;;
+esac
+exit 0

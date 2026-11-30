@@ -1,0 +1,111 @@
+{
+  "pipeline": {
+    "name": "team-app-main",
+    "roleArn": "arn:aws:iam::111111111111:role/team-pipeline-role",
+    "artifactStore": {
+      "type": "S3",
+      "location": "team-pipeline-artifacts-example"
+    },
+    "pipelineType": "V2",
+    "executionMode": "QUEUED",
+    "stages": [
+      {
+        "name": "Source",
+        "actions": [
+          {
+            "name": "Bitbucket",
+            "actionTypeId": {
+              "category": "Source",
+              "owner": "AWS",
+              "provider": "CodeStarSourceConnection",
+              "version": "1"
+            },
+            "runOrder": 1,
+            "configuration": {
+              "ConnectionArn": "arn:aws:codeconnections:ap-southeast-1:111111111111:connection/11111111-aaaa-bbbb-cccc-dddddddddddd",
+              "FullRepositoryId": "example-workspace/team-app",
+              "BranchName": "main",
+              "OutputArtifactFormat": "CODE_ZIP",
+              "DetectChanges": "false"
+            },
+            "outputArtifacts": [{ "name": "SourceArtifact" }]
+          }
+        ]
+      },
+      {
+        "name": "Build",
+        "actions": [
+          {
+            "name": "BuildImage",
+            "actionTypeId": {
+              "category": "Build",
+              "owner": "AWS",
+              "provider": "CodeBuild",
+              "version": "1"
+            },
+            "runOrder": 1,
+            "configuration": {
+              "ProjectName": "team-app-build"
+            },
+            "inputArtifacts": [{ "name": "SourceArtifact" }],
+            "outputArtifacts": [{ "name": "BuildArtifact" }]
+          }
+        ]
+      },
+      {
+        "name": "Approve",
+        "actions": [
+          {
+            "name": "ManualApproval",
+            "actionTypeId": {
+              "category": "Approval",
+              "owner": "AWS",
+              "provider": "Manual",
+              "version": "1"
+            },
+            "runOrder": 1,
+            "configuration": {
+              "CustomData": "Review the build output, then approve or reject."
+            }
+          }
+        ]
+      },
+      {
+        "name": "Deploy",
+        "actions": [
+          {
+            "name": "DeployService",
+            "actionTypeId": {
+              "category": "Deploy",
+              "owner": "AWS",
+              "provider": "ECS",
+              "version": "1"
+            },
+            "runOrder": 1,
+            "configuration": {
+              "ClusterName": "team-cluster",
+              "ServiceName": "team-app",
+              "FileName": "imagedefinitions.json",
+              "DeploymentTimeout": "15"
+            },
+            "inputArtifacts": [{ "name": "BuildArtifact" }]
+          }
+        ]
+      }
+    ],
+    "triggers": [
+      {
+        "providerType": "CodeStarSourceConnection",
+        "gitConfiguration": {
+          "sourceActionName": "Bitbucket",
+          "push": [
+            {
+              "branches": { "includes": ["main"] }
+            }
+          ]
+        }
+      }
+    ],
+    "version": 1
+  }
+}

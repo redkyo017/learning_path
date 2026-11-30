@@ -1,0 +1,9 @@
+{
+  "name": "opslab-day11-cdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Day 11: a CDK stack to synthesize and compare with Terraform. Never deployed.",
+  "scripts": { "synth": "cdk synth --no-lookups --no-notices --no-version-reporting" },
+  "dependencies": { "aws-cdk-lib": "2.278.0", "constructs": "10.5.0" },
+  "devDependencies": { "aws-cdk": "2.1149.0" }
+}

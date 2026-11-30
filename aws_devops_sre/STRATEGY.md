@@ -55,7 +55,7 @@ Every day, in order:
 | Trap | Why it fails |
 |---|---|
 | Service-first learning — CodeBuild docs, then CodePipeline docs, then CodeDeploy docs | Produces someone who can configure three services and design zero promotion strategies. This is the single largest time sink in the field. |
-| Following CodeCommit tutorials | Closed to new accounts since July 2024. Hours lost before the first build ever runs. |
+| Choosing a source host from a dated tutorial | CodeCommit closed to new customers on 2024-07-25 and opened to them again on 2025-11-25 ([history](https://docs.aws.amazon.com/codecommit/latest/userguide/history.html)), so a tutorial's advice depends on its date. This path uses GitHub via CodeConnections because the sample repo and the OIDC lesson are written for it. |
 | Mutable `:latest` tags | Destroys custody. "What is in prod?" becomes unanswerable, and rollback becomes a guess. |
 | Rebuilding the image per environment | The artifact you tested is not the artifact you shipped. All staging evidence is void. |
 | Long-lived IAM access keys in CI | The credential outlives the engineer who created it. OIDC federation solves this and takes 20 minutes to learn. |

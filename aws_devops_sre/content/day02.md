@@ -84,14 +84,15 @@ that branch actually start an execution — by branch name and by file path
 glob (so a push that only touches `docs/` doesn't trigger a rebuild of an
 app nobody changed).
 
-**Why GitHub and not CodeCommit:** AWS closed CodeCommit to new customers in
-**July 2024**. If you're starting an AWS account today, you cannot create a
-CodeCommit repository — the service still runs for existing customers, but
-there is no path in for anyone new. Every tutorial that opens with
-`git push codecommit` predates that change and is not usable advice for this
-learner, or for anyone reading this after 2024. That's the entire reason
-this path's source of truth is GitHub via CodeConnections rather than
-AWS-native source control.
+**Why GitHub and not CodeCommit:** AWS closed CodeCommit to new customers on
+2024-07-25 and made it available to new customers again on 2025-11-25
+([document history](https://docs.aws.amazon.com/codecommit/latest/userguide/history.html),
+[announcement](https://aws.amazon.com/blogs/devops/aws-codecommit-returns-to-general-availability/)).
+So you can create a CodeCommit repository today, and a tutorial that opens
+with `git push codecommit` may work again (check its date: it may predate
+either change). This path uses GitHub via CodeConnections as the source of
+truth because the sample repo is on GitHub and this day's OIDC trust lesson
+is written for it; the lab does not cover CodeCommit.
 
 ### 4. V1 vs V2 pricing
 

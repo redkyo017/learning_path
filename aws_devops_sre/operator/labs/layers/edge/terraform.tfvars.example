@@ -1,0 +1,26 @@
+# A list of the variables this layer takes, with placeholder values only. Do not copy it to terraform.tfvars:
+# ./tf.sh passes the identity variables and the day's settings (see README.md).
+name_prefix  = "opslab"
+region       = "ap-southeast-1"
+profile_a    = "opslab-a"
+account_a_id = "111111111111"
+
+# none       placeholder origin, works before the service layer exists (requests fail)
+# public_alb needs service: alb_internal = false, ingress_mode = "cloudfront_prefix_list"
+# vpc_origin needs service: alb_internal = true,  ingress_mode = "vpc_origin"
+# With a domain, service also needs cert_arn = <this layer's cert_arn_regional>;
+# without one, cert_arn = "". Order: edge none -> service -> edge public_alb|vpc_origin.
+# Day 6: edge none -> service (alb_internal = true) -> edge vpc_origin.
+# Teardown with a domain: edge none -> destroy service (or cert_arn = "") -> destroy edge.
+# Full matrix and order: README.md.
+origin_mode = "none"
+
+# Optional. Set both or neither. The zone must be a PUBLIC Route 53 zone you own.
+# domain_name    = "lab.example.com"
+# hosted_zone_id = "Z0000000000000000000"
+
+# enable_waf        = false
+# waf_mode          = "count"   # count | block
+# rate_limit        = 100       # per 60 s per source IP, minimum 10
+# exception_enabled = false     # Day 5 fix for SizeRestrictions_BODY
+# exception_path    = "/echo"   # one exact path

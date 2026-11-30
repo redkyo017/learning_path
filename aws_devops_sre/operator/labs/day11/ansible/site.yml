@@ -1,0 +1,61 @@
+- name: Configure the opslab target (idempotent)
+  hosts: targets
+  gather_facts: false
+  vars:
+    opslab_root: /opt/opslab
+    opslab_owner: opslab
+    opslab_port: 8080
+    opslab_log_level: info
+    opslab_environment: lab
+  tasks:
+    - name: Group exists
+      ansible.builtin.group:
+        name: "{{ opslab_owner }}"
+        system: true
+      tags: [account]
+
+    - name: User exists without a login shell
+      ansible.builtin.user:
+        name: "{{ opslab_owner }}"
+        group: "{{ opslab_owner }}"
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+      tags: [account]
+
+    - name: Directory exists with the right owner and mode
+      ansible.builtin.file:
+        path: "{{ opslab_root }}"
+        state: directory
+        owner: "{{ opslab_owner }}"
+        mode: "0750"
+
+    - name: Config is rendered from the template
+      ansible.builtin.template:
+        src: opslab.conf.j2
+        dest: "{{ opslab_root }}/opslab.conf"
+        owner: "{{ opslab_owner }}"
+        mode: "0640"
+      notify: Record reload
+
+    - name: One line is present exactly once
+      ansible.builtin.lineinfile:
+        path: "{{ opslab_root }}/opslab.env"
+        line: "OPSLAB_ENV={{ opslab_environment }}"
+        regexp: "^OPSLAB_ENV="
+        create: true
+        owner: "{{ opslab_owner }}"
+        mode: "0640"
+
+    - name: Marker is written once, and only if absent
+      ansible.builtin.shell: echo provisioned > "{{ opslab_root }}/provisioned"
+      args:
+        creates: "{{ opslab_root }}/provisioned"
+
+  handlers:
+    - name: Record reload
+      ansible.builtin.copy:
+        content: "reloaded\n"
+        dest: "{{ opslab_root }}/last-reload"
+        owner: "{{ opslab_owner }}"
+        mode: "0640"

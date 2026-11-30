@@ -1,0 +1,9 @@
+output "cluster_name" { value = aws_ecs_cluster.this.name }
+output "service_name" { value = aws_ecs_service.this.name }
+output "task_family" { value = aws_ecs_task_definition.this.family }
+output "task_sg_id" { value = aws_security_group.task.id }
+output "log_group" { value = aws_cloudwatch_log_group.app.name }
+output "probe_rule_count" { value = length(aws_vpc_security_group_ingress_rule.probe) }
+output "load_balancer" { value = aws_ecs_service.this.load_balancer }
+output "circuit_breaker" { value = aws_ecs_service.this.deployment_circuit_breaker }
+output "keeps_old_revisions" { value = aws_ecs_task_definition.this.skip_destroy }

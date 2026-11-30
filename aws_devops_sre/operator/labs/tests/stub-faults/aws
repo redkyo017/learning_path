@@ -1,0 +1,142 @@
+#!/bin/bash
+# Stateful fake `aws` for the drill tests (bash 3.2, jq). State lives in files under $FK, keyed by id.
+# Objects have an account ("A"/"B") and calls are refused when the profile, the Region or the id does not
+# match, so a script that targets the wrong object, account or Region fails instead of passing.
+# Logs like tests/stub/aws: $STUB_LOG (args), .sv (service verb), .ctx (which|region|service verb).
+# FK_FAIL="svc?verb ..." fails those calls (exit 254) before touching state.
+# FK_NOOP="svc?verb ..." makes those calls succeed without changing anything.
+echo "aws $*" >> "${STUB_LOG:-/dev/null}"
+ARGS=("$@")
+get() { local i=0 n=${#ARGS[@]}; while [ $i -lt $n ]; do if [ "${ARGS[$i]}" = "$1" ]; then echo "${ARGS[$((i+1))]}"; return 0; fi; i=$((i+1)); done; return 1; }
+prof=$(get --profile) || prof=
+region=$(get --region) || region=
+pos=(); i=0
+while [ $i -lt ${#ARGS[@]} ]; do
+  case "${ARGS[$i]}" in
+    --profile|--region|--output|--query|--filters|--group-id|--group-ids|--security-group-rules|--target-group-arns|--target-group-arn|--health-check-path|--cluster|--services|--service|--task-definition|--cli-input-json|--role-name|--policy-arn|--service-namespace|--resource-ids|--resource-id|--scalable-dimension|--min-capacity|--max-capacity|--id|--if-match|--distribution-config|--name|--scope|--route-table-ids|--route-table-id|--destination-cidr-block|--vpc-peering-connection-id|--transit-gateway-id|--vpc-endpoint-ids|--service-id|--rule-arns|--cli-binary-format) i=$((i+2)) ;;
+    --*) i=$((i+1)) ;;
+    *) pos+=("${ARGS[$i]}"); i=$((i+1)) ;;
+  esac
+done
+svc=${pos[0]:-}; verb=${pos[1]:-}
+echo "$svc $verb" >> "${STUB_LOG:-/dev/null}.sv"
+acct=${STUB_ACCOUNT:-444444444444}; which=A
+[ "$prof" = "${STUB_PROFILE_B:-lab-b}" ] && { acct=${STUB_ACCOUNT_B:-555555555555}; which=B; }
+echo "$which|$region|$svc $verb" >> "${STUB_LOG:-/dev/null}.ctx"
+if [ "$svc $verb" = "sts get-caller-identity" ]; then echo "$acct"; exit 0; fi
+for g in ${FK_FAIL:-}; do
+  case "$svc?$verb" in $g) echo "An error occurred (Fake) when calling $verb" >&2; exit 254 ;; esac
+done
+noop=0
+for g in ${FK_NOOP:-}; do case "$svc?$verb" in $g) noop=1 ;; esac; done
+f() { echo "$FK/$1.json"; }
+upd() { local file=$1; shift; [ "$noop" = 1 ] && return 0; jq "$@" "$file" > "$file.t" && mv "$file.t" "$file"; }
+nf() { echo "An error occurred ($1) when calling the $verb operation: $2 does not exist" >&2; exit 254; }
+need() { [ "$which" = "$1" ] || nf "NotFound" "object (not in this account)"; }       # object lives in account $1
+inreg() { [ "$region" = "$1" ] || nf "NotFound" "object (not in Region $region)"; }
+case "$svc $verb" in
+  "ec2 describe-security-group-rules")
+    g=$(get --filters); g=${g#*Values=}
+    jq --arg g "$g" --arg w "$which" '{SecurityGroupRules: map(select(.GroupId == $g and ._acct == $w) | del(._acct))}' "$(f sgr)" ;;
+  "ec2 describe-security-groups")
+    g=$(get --group-ids)
+    jq -e --arg g "$g" --arg w "$which" 'select(has($g) and .[$g]._acct == $w) | {SecurityGroups: [{GroupId: $g, GroupName: .[$g].name}]}' "$(f sg)" || nf InvalidGroup.NotFound "$g" ;;
+  "ec2 modify-security-group-rules")
+    reqs=$(get --security-group-rules); g=$(get --group-id)
+    cur=$(jq -c --argjson r "$reqs" --arg g "$g" --arg w "$which" '.[] | select(.SecurityGroupRuleId == $r[0].SecurityGroupRuleId and .GroupId == $g and ._acct == $w)' "$(f sgr)")
+    [ -n "$cur" ] || nf InvalidSecurityGroupRuleId.NotFound "rule"
+    oldt=$(echo "$cur" | jq -r 'if .PrefixListId then "pl" elif .ReferencedGroupInfo then "sg" else "cidr" end')
+    newt=$(echo "$reqs" | jq -r '.[0].SecurityGroupRule | if .PrefixListId then "pl" elif .ReferencedGroupId then "sg" else "cidr" end')
+    [ "$oldt" = "$newt" ] || { echo "InvalidParameterValue: cannot change the type of source" >&2; exit 254; }
+    upd "$(f sgr)" --argjson r "$reqs" 'map(if .SecurityGroupRuleId == $r[0].SecurityGroupRuleId then ({SecurityGroupRuleId, GroupId, IsEgress, _acct} + ($r[0].SecurityGroupRule | {IpProtocol,FromPort,ToPort} + (if .CidrIpv4 then {CidrIpv4} else {} end) + (if .PrefixListId then {PrefixListId} else {} end) + (if .ReferencedGroupId then {ReferencedGroupInfo:{GroupId:.ReferencedGroupId}} else {} end) + (if .Description then {Description} else {} end))) else . end)'
+    echo '{"Return":true}' ;;
+  "elbv2 describe-target-groups")
+    inreg ap-southeast-1; a=$(get --target-group-arns)
+    jq -e --arg a "$a" 'select(has($a)) | {TargetGroups: [{TargetGroupArn: $a, TargetGroupName: .[$a].name, HealthCheckPath: .[$a].path}]}' "$(f tg)" || nf TargetGroupNotFound "$a" ;;
+  "elbv2 modify-target-group")
+    inreg ap-southeast-1; a=$(get --target-group-arn)
+    [ "$(jq --arg a "$a" 'has($a)' "$(f tg)")" = true ] || nf TargetGroupNotFound "$a"
+    upd "$(f tg)" --arg a "$a" --arg p "$(get --health-check-path)" '.[$a].path = $p'; echo '{}' ;;
+  "elbv2 describe-rules")
+    inreg ap-southeast-1; a=$(get --rule-arns)
+    jq -e --arg a "$a" 'select(has($a)) | {Rules: [.[$a]]}' "$(f rules)" || nf RuleNotFound "$a" ;;
+  "ecs describe-services")
+    inreg ap-southeast-1; k="$(get --cluster)/$(get --services)"
+    jq --arg k "$k" 'if has($k) then {services: [{taskDefinition: .[$k].td, status: .[$k].status}], failures: []} else {services: [], failures: [{reason: "MISSING"}]} end' "$(f svc)" ;;
+  "ecs update-service")
+    inreg ap-southeast-1; k="$(get --cluster)/$(get --service)"
+    [ "$(jq --arg k "$k" 'has($k)' "$(f svc)")" = true ] || nf ServiceNotFoundException "$k"
+    upd "$(f svc)" --arg k "$k" --arg t "$(get --task-definition)" '.[$k].td = $t'; echo '{}' ;;
+  "ecs describe-task-definition")
+    inreg ap-southeast-1; t=$(get --task-definition)
+    [ "$(jq --arg a "$t" 'has($a)' "$(f td)")" = true ] || nf ClientException "$t"
+    jq --arg a "$t" '{taskDefinition: .[$a]}' "$(f td)" ;;
+  "ecs register-task-definition")
+    inreg ap-southeast-1
+    n=$(jq 'length + 1' "$(f td)"); arn="arn:aws:ecs:ap-southeast-1:444444444444:task-definition/opslab-app:$n"
+    j=$(get --cli-input-json)
+    case "$j" in *'"revision"'*|*'"taskDefinitionArn"'*|*'"status"'*|*'"registeredAt"'*|*requiresAttributes*|*compatibilities*) echo "read-only field in input" >&2; exit 254 ;; esac
+    upd "$(f td)" --arg a "$arn" --argjson j "$j" '.[$a] = ($j + {taskDefinitionArn: $a})'
+    jq --arg a "$arn" '{taskDefinition: .[$a]}' "$(f td)" ;;
+  "iam list-attached-role-policies")
+    r=$(get --role-name)
+    jq -e --arg r "$r" 'select(has($r)) | {AttachedPolicies: (.[$r].attached | map({PolicyName: "p", PolicyArn: .}))}' "$(f iam)" || nf NoSuchEntity "$r" ;;
+  "iam detach-role-policy")
+    r=$(get --role-name); [ "$(jq --arg r "$r" 'has($r)' "$(f iam)")" = true ] || nf NoSuchEntity "$r"
+    upd "$(f iam)" --arg r "$r" --arg p "$(get --policy-arn)" '.[$r].attached -= [$p]' ;;
+  "iam attach-role-policy")
+    r=$(get --role-name); [ "$(jq --arg r "$r" 'has($r)' "$(f iam)")" = true ] || nf NoSuchEntity "$r"
+    upd "$(f iam)" --arg r "$r" --arg p "$(get --policy-arn)" '.[$r].attached = ((.[$r].attached + [$p]) | unique)' ;;
+  "application-autoscaling describe-scalable-targets")
+    inreg ap-southeast-1; r=$(get --resource-ids)
+    jq --arg r "$r" '{ScalableTargets: (if has($r) then [{ResourceId: $r, MinCapacity: .[$r].min, MaxCapacity: .[$r].max}] else [] end)}' "$(f as)" ;;
+  "application-autoscaling register-scalable-target")
+    inreg ap-southeast-1; r=$(get --resource-id)
+    upd "$(f as)" --arg r "$r" --argjson a "$(get --min-capacity)" --argjson b "$(get --max-capacity)" '.[$r] = {min: $a, max: $b}' ;;
+  "cloudfront get-distribution-config")
+    d=$(get --id); jq -e --arg d "$d" 'select(has($d)) | .[$d]' "$(f cf)" || nf NoSuchDistribution "$d" ;;
+  "cloudfront update-distribution")
+    d=$(get --id); [ "$(jq --arg d "$d" 'has($d)' "$(f cf)")" = true ] || nf NoSuchDistribution "$d"
+    [ "$(get --if-match)" = "$(jq -r --arg d "$d" '.[$d].ETag' "$(f cf)")" ] || { echo "PreconditionFailed" >&2; exit 254; }
+    upd "$(f cf)" --arg d "$d" --argjson c "$(get --distribution-config)" '.[$d].DistributionConfig = $c | .[$d].ETag = (.[$d].ETag + "x")'
+    echo '{}' ;;
+  "wafv2 get-web-acl")
+    inreg us-east-1; [ "$(get --scope)" = CLOUDFRONT ] || nf WAFNonexistentItemException "scope"
+    i=$(get --id)
+    jq -e --arg i "$i" --arg n "$(get --name)" 'select(has($i) and .[$i].WebACL.Name == $n) | .[$i]' "$(f waf)" || nf WAFNonexistentItemException "$i" ;;
+  "wafv2 update-web-acl")
+    inreg us-east-1; j=$(get --cli-input-json)
+    case "$j" in *'"ARN"'*|*'"Capacity"'*|*LabelNamespace*) echo "read-only field in input" >&2; exit 254 ;; esac
+    [ "$(get --cli-binary-format)" = base64 ] || { echo "missing --cli-binary-format base64" >&2; exit 254; }
+    i=$(echo "$j" | jq -r .Id)
+    [ "$(echo "$j" | jq -r .Scope)" = CLOUDFRONT ] && [ "$(jq --arg i "$i" 'has($i)' "$(f waf)")" = true ] || nf WAFNonexistentItemException "$i"
+    [ "$(echo "$j" | jq -r .LockToken)" = "$(jq -r --arg i "$i" '.[$i].LockToken' "$(f waf)")" ] || { echo "WAFOptimisticLockException" >&2; exit 254; }
+    upd "$(f waf)" --arg i "$i" --argjson j "$j" '.[$i].WebACL.Rules = $j.Rules | .[$i].LockToken = (.[$i].LockToken + "x")'
+    echo '{"NextLockToken":"n"}' ;;
+  "ec2 describe-route-tables")
+    inreg ap-southeast-1; r=$(get --route-table-ids)
+    jq -e --arg r "$r" --arg w "$which" 'select(has($r) and .[$r]._acct == $w) | {RouteTables: [{Tags: .[$r].Tags, Routes: .[$r].Routes}]}' "$(f rt)" || nf InvalidRouteTableID.NotFound "$r" ;;
+  "ec2 delete-route")
+    r=$(get --route-table-id); [ "$(jq --arg r "$r" --arg w "$which" 'has($r) and .[$r]._acct == $w' "$(f rt)")" = true ] || nf InvalidRouteTableID.NotFound "$r"
+    upd "$(f rt)" --arg r "$r" --arg d "$(get --destination-cidr-block)" '.[$r].Routes |= map(select(.DestinationCidrBlock != $d))' ;;
+  "ec2 create-route")
+    r=$(get --route-table-id); [ "$(jq --arg r "$r" --arg w "$which" 'has($r) and .[$r]._acct == $w' "$(f rt)")" = true ] || nf InvalidRouteTableID.NotFound "$r"
+    d=$(get --destination-cidr-block); p=$(get --vpc-peering-connection-id) || p=; t=$(get --transit-gateway-id) || t=
+    upd "$(f rt)" --arg r "$r" --arg d "$d" --arg p "$p" --arg t "$t" '.[$r].Routes += [{DestinationCidrBlock: $d, State: "active"} + (if $p != "" then {VpcPeeringConnectionId: $p} else {} end) + (if $t != "" then {TransitGatewayId: $t} else {} end)]'
+    echo '{"Return":true}' ;;
+  "ec2 describe-vpc-endpoints")
+    need A; e=$(get --vpc-endpoint-ids)
+    jq -e --arg e "$e" 'select(has($e)) | {VpcEndpoints: [{VpcEndpointId: $e, ServiceName: .[$e].service, Tags: .[$e].Tags}]}' "$(f ep)" || nf InvalidVpcEndpointId.NotFound "$e" ;;
+  "ec2 describe-vpc-endpoint-service-configurations")
+    need B; n=$(get --filters); n=${n#*Values=}
+    jq --arg n "$n" '{ServiceConfigurations: (if .name == $n then [{ServiceId: .id, ServiceName: .name}] else [] end)}' "$(f vsvc)" ;;
+  "ec2 describe-vpc-endpoint-connections")
+    need B; s=$(get --filters); s=${s#*Values=}
+    jq --arg s "$s" '{VpcEndpointConnections: (if .id == $s then [{ServiceId: .id, VpcEndpointId: .endpoint, VpcEndpointState: .state}] else [] end)}' "$(f vsvc)" ;;
+  "ec2 reject-vpc-endpoint-connections")
+    need B; upd "$(f vsvc)" --arg s "$(get --service-id)" --arg e "$(get --vpc-endpoint-ids)" 'if .id == $s and .endpoint == $e then .state = "Rejected" else . end'; echo '{"Unsuccessful":[]}' ;;
+  "ec2 accept-vpc-endpoint-connections")
+    need B; upd "$(f vsvc)" --arg s "$(get --service-id)" --arg e "$(get --vpc-endpoint-ids)" 'if .id == $s and .endpoint == $e then .state = "Available" else . end'; echo '{"Unsuccessful":[]}' ;;
+  *) echo "fake aws: unhandled $svc $verb" >&2; exit 254 ;;
+esac
+exit 0

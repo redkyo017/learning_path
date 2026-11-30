@@ -141,3 +141,52 @@ The rule, every session, no exceptions:
    exist, (2) an ALB from Day 3 or Day 5 that didn't get destroyed, (3) a
    CloudWatch log group with no retention limit quietly accumulating GB-months.**
    All three are things `verify-teardown.sh` checks for directly.
+
+## Operator track (Days 0-11 in `operator/`)
+
+The operator track runs in **ap-southeast-1** and has its own cap: **$15 across both accounts**, with ACTUAL budget alerts
+at $10 and $15 (see [`operator/README.md`](operator/README.md#cost)). The numbers below are my arithmetic from the
+price table in the
+[design spec](docs/superpowers/specs/2026-11-29-platform-operator-track-design.md) (AWS public price list for
+ap-southeast-1, published 2026-11-18 to 25). They are estimates, not observed bills: the track has not been run against AWS.
+The us-east-1 reference prices above belong to the delivery track and must not be mixed with these.
+
+**Building blocks (per hour):**
+
+| Block | Arithmetic | Per hour |
+|---|---|---|
+| Service stack, 2 tasks | ALB 0.0252 + 1 LCU 0.008 + 2 tasks x 0.0123 + 4 public IPv4 x 0.005 | **$0.0778** |
+| Service stack, 6 tasks (Day 3 peak) | 0.0252 + 0.008 + 6 x 0.0123 + 8 x 0.005 | **$0.1470** |
+| Partner service in B | internal NLB 0.0252 + 1 task 0.0123 + 1 public IPv4 0.005 | **$0.0425** |
+| Transit Gateway, 2 attachments | 2 x 0.07 (plus $0.02/GB) | **$0.14** |
+| PrivateLink both directions, extra over the partner NLB | 2 endpoints x 2 AZ x 0.013 = 0.052, plus an NLB in A 0.0252 (`labs/day07/cost.sh` prints 0.1024 because it also counts the partner NLB: 0.0772 + 0.0252) | **$0.0772** |
+| Lattice resource (A to B) | endpoint 0.026 + overlap NLB 0.0252 + task 0.0123 + public IPv4 0.005 (gateway rate: check) | **$0.0685** |
+| WAF until 2027-01-31 | ($5 web ACL + 3 rules x $1) / 730 h | **$0.0110** |
+| WAF from 2027-02-01 | $0.01 per protected resource-hour | **$0.0100** |
+
+**Per lab** (a 3-hour session, torn down by `./down.sh` at the end; estimates from the priced items only: no NLB capacity units, data transfer or the check items, and the ALB is counted with 4 public
+IPs even on days it is internal):
+
+| Day | What bills | Arithmetic | Cost |
+|---|---|---|---|
+| 0, 1 | Base layer (VPCs, ECR, roles), Budgets | no hourly meter (Budgets rate: check) | about $0 |
+| 2 | Service stack, 2 tasks | 3 x 0.0778 | about **$0.23** |
+| 3 | Service stack growing to 6 tasks, blue/green runs two revisions | 3 x 0.0778 = 0.23 (low) to 3 x 0.1470 = 0.44 (6 tasks). While blue/green holds 12 tasks and 14 IPs the rate is 0.0252 + 0.008 + 12 x 0.0123 + 14 x 0.005 = 0.2508 an hour, so a bake of 30 minutes adds about 0.05 over the 6-task rate. 20-second metrics rate: check. The day file budgets $0.60 | about **$0.44** |
+| 4 | Service stack plus CloudFront, ACM, Route 53 | 3 x 0.0778 = 0.23; CloudFront, Route 53 rates: check | about **$0.23** + checks |
+| 5 | Service stack plus WAF | 0.23 + 3 x 0.0110 = 0.26 (before 2027-02-01); 0.23 + 3 x 0.0100 = 0.26 after; $0.60 per million requests | about **$0.26** |
+| 6 | Service stack (internal ALB) plus VPC origin | 3 x 0.0778 = 0.23; VPC origin has no extra charge | about **$0.23** |
+| 7 | Service + partner in B + one routed connection, worst case Transit Gateway (the overlap workload exists only with the Lattice toggle, and the layer allows one connection toggle at a time) | 3 x (0.0778 + 0.0425 + 0.14) = 0.78; peering has no charge to create (see below) | about **$0.78** |
+| 8 | Service + partner + one of: PrivateLink both ways (0.0772) or Lattice resource with its workload (0.0685), never together; worst case PrivateLink | 3 x (0.0778 + 0.0425 + 0.0772) = 0.59 (Lattice: 3 x 0.1888 = 0.57); Lattice service and gateway rates: check | about **$0.59** |
+| 9 | Capstone, 3.5 h as in [`operator/labs/capstone/SOLUTION.md`](operator/labs/capstone/SOLUTION.md) ("Cost of the day, summed"): internal ALB, tasks, partner, WAF 0.1213 an hour, plus worst-case Transit Gateway 0.14 | 3.5 x (0.1213 + 0.14) = 0.91 (peering 0.42, PrivateLink 3.5 x 0.1985 = 0.69); the overrun path adds about 0.20 | about **$0.91** |
+| 10, 11 (optional) | Local tools; any AWS use is read-only | no priced resource (alarm and log prices: check) | about $0 |
+
+**Sum Days 2 to 9:** 0.23 + 0.44 + 0.23 + 0.26 + 0.23 + 0.78 + 0.59 + 0.91 = **$3.67**. That is about 61% of the spec's
+under-$6 planning figure, and leaves the rest of the $15 cap for reruns and the items marked check. Leaving the Day 2 service stack
+up overnight costs 24 x 0.0778 = about $1.87; leaving Day 7 up (Transit Gateway included) costs 24 x 0.2603 = about $6.25
+(0.0778 + 0.0425 + 0.14 = 0.2603 per hour). Tear down every session.
+
+Peering has no charge to create and same-AZ transfer is free (the page `labs/day07/cost.sh` cites); ACM public certificates are free
+for use with integrated services such as CloudFront and ALB ([operator Day 4](operator/content/day04.md)).
+
+**Not priced yet (check, no AWS page read):** cross-AZ peering transfer, endpoint-service and Lattice resource-gateway hourly rates, Route 53 zones,
+CloudFront requests and transfer, Budgets, TGW 1:1 NAT, CloudWatch alarm, log and 20-second-metric prices. Add them when read.

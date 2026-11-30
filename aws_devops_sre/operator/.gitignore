@@ -1,0 +1,17 @@
+# Terraform state, plans, caches (keep .terraform.lock.hcl committable)
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfplan
+crash.log
+crash.*.log
+# Real values: only *.example files are committed
+*.tfvars
+!*.tfvars.example
+# Learner config and generated output
+labs/lab.env
+labs/**/out/
+# Day 1 drills: generated config, provider lock file and backend file (account ids)
+labs/day01/drill/**/generated.tf
+labs/day01/drill/**/.terraform.lock.hcl
+labs/day01/drill/**/terraform.tfstate*

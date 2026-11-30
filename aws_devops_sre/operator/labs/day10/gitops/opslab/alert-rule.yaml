@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: opslab-app
+  namespace: opslab
+spec:
+  groups:
+    - name: opslab-app
+      rules:
+        - alert: OpslabAppNotReady
+          expr: probe_success{instance="http://opslab-app.opslab.svc.cluster.local/readyz"} == 0
+          for: 1m
+          labels:
+            severity: page
+          annotations:
+            summary: opslab-app /readyz is failing
+            description: The blackbox probe of /readyz has failed for 1 minute. Liveness (/healthz) can still be fine.
+        - alert: OpslabAppReplicasLow
+          expr: kube_deployment_status_replicas_available{namespace="opslab",deployment="opslab-app"} < 2
+          for: 1m
+          labels:
+            severity: ticket
+          annotations:
+            summary: opslab-app has fewer than 2 available replicas

@@ -1,0 +1,17 @@
+# A list of the variables this layer takes, with placeholder values only. Do not copy it to terraform.tfvars:
+# ./tf.sh passes the identity variables and the day's settings (see README.md).
+name_prefix  = "opslab"
+region       = "ap-southeast-1"
+profile_a    = "opslab-a"
+account_a_id = "111111111111"
+
+# Days 7-9 only:
+enable_account_b = false
+profile_b        = "opslab-b"
+account_b_id     = "222222222222"
+
+# az_ids = ["apse1-az1", "apse1-az2"]  # same IDs in both accounts
+
+# Users or roles (not :root) allowed to assume the diag role.
+diag_principal_arns = ["arn:aws:iam::111111111111:user/learner"]
+diag_external_id    = "opslab-diag"

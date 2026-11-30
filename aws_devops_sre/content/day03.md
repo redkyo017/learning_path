@@ -212,6 +212,17 @@ worse, granting your application's permissions to the execution role
 "because it worked") is how a container ends up with far more AWS access
 than the code running inside it actually needs.
 
+## Newer route: native ECS blue/green
+
+This day teaches CodeDeploy blue/green and the lab stays on it. ECS can now do blue/green, linear and canary
+deployments itself, with no CodeDeploy application or deployment group; the CodeDeploy route is the older one
+([migration guide](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/migrate-codedeploy-to-ecs-bluegreen.html),
+[ALB setup](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb-resources-for-blue-green.html)).
+The concepts above (two sets of tasks, a test listener, a bake period, alarm-driven rollback) carry over; the
+resources and rollback commands differ. [`operator/content/day03.md`](../operator/content/day03.md) deploys with the native
+strategy and rolls a bad release back on purpose. See the
+[glossary entry](GLOSSARY.md#native-ecs-bluegreen).
+
 ## Decision rules
 
 | When you see... | Choose... | Because |
